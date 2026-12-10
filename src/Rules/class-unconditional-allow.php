@@ -25,6 +25,11 @@ defined( 'ABSPATH' ) || exit;
  * When the callback exists but its source could not be analyzed at all, an
  * ASA000 info finding is emitted instead of a silent pass — never a false
  * pass.
+ *
+ * Silent when core enforces required capabilities (WP 7.2+): they are checked
+ * before the callback and both must pass, so a permissive callback cannot
+ * widen the gate (an all-broad list is ASA008's territory, as a broad
+ * current_user_can() in the callback would be).
  */
 class Unconditional_Allow implements Rule {
 
@@ -53,6 +58,12 @@ class Unconditional_Allow implements Rule {
 		$type = $descriptor->permission_callback['type'] ?? 'unknown';
 		if ( $type === 'none' ) {
 			// ASA001's territory.
+			return [];
+		}
+
+		if ( Capability_Gate::has_enforced_capabilities( $descriptor ) ) {
+			// A capability gate runs before the callback; the callback can
+			// only narrow it. An unreadable callback is therefore no gap.
 			return [];
 		}
 

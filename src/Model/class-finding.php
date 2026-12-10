@@ -78,6 +78,14 @@ class Finding {
 	public $remediation;
 
 	/**
+	 * What a site-level finding is about (e.g. a hook name), or null for a
+	 * finding attached to one ability.
+	 *
+	 * @var string|null
+	 */
+	public $subject = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param string $rule_id     Rule ID, e.g. 'ASA004'.
@@ -100,12 +108,18 @@ class Finding {
 	 * @return array<string, string> The finding as plain data.
 	 */
 	public function to_array() {
-		return [
+		$data = [
 			'rule_id'     => $this->rule_id,
 			'severity'    => $this->severity,
 			'confidence'  => $this->confidence,
 			'message'     => $this->message,
 			'remediation' => $this->remediation,
 		];
+
+		if ( $this->subject !== null ) {
+			$data['subject'] = $this->subject;
+		}
+
+		return $data;
 	}
 }

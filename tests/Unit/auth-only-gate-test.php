@@ -174,4 +174,31 @@ class Auth_Only_Gate_Test extends ASA_TestCase {
 
 		$this->assertSame( [], $rule->evaluate( $descriptor, $this->exposure() ) );
 	}
+
+	public function test_silent_when_required_capabilities_are_enforced() {
+		$rule = new Auth_Only_Gate();
+
+		$descriptor = $this->descriptor(
+			[
+				'annotations'           => [
+					'readonly'    => false,
+					'destructive' => true,
+					'idempotent'  => null,
+				],
+				'permission_callback'   => [
+					'type'             => 'function',
+					'name'             => 'is_user_logged_in',
+					'source_available' => false,
+				],
+				'permission_analysis'   => [
+					'resolved'                => true,
+					'calls_is_user_logged_in' => true,
+					'calls_current_user_can'  => false,
+				],
+				'required_capabilities' => [ 'delete_posts' ],
+			]
+		);
+
+		$this->assertSame( [], $rule->evaluate( $descriptor, $this->exposure() ) );
+	}
 }

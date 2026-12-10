@@ -131,4 +131,52 @@ class Rule_Engine_Test extends ASA_TestCase {
 
 		$this->assertSame( [ 'ASA001', 'ASA004', 'ASA007', 'ASA010', 'ASA005' ], $rule_ids );
 	}
+
+	public function test_wp72_capability_only_core_ability_raises_no_permission_findings() {
+		$engine = new Rule_Engine();
+
+		// Shape of core/get-site-info on WP 7.2: required_capabilities, no
+		// permission_callback, exposed over REST and MCP (meta.public).
+		$descriptor = $this->descriptor(
+			[
+				'name'                            => 'core/get-site-info',
+				'permission_callback'             => [ 'type' => 'none' ],
+				'permission_analysis'             => [ 'resolved' => false ],
+				'required_capabilities'           => [ 'manage_options' ],
+				'required_capabilities_supported' => true,
+			]
+		);
+		$exposure   = $this->exposure(
+			[
+				'rest'               => true,
+				'mcp_public'         => true,
+				'mcp_public_source'  => 'public',
+				'mcp_default_server' => true,
+				'adapter_active'     => true,
+			]
+		);
+
+		$rule_ids = array_map(
+			static function ( $finding ) {
+				return $finding->rule_id;
+			},
+			$engine->evaluate( $descriptor, $exposure )
+		);
+
+		foreach ( [ 'ASA000', 'ASA001', 'ASA002', 'ASA003', 'ASA005', 'ASA008' ] as $absent ) {
+			$this->assertNotContains( $absent, $rule_ids, $absent . ' must not fire on a capability-gated ability.' );
+		}
+	}
+
+	public function test_default_catalog_includes_hidden_listing_rule_before_composite() {
+		$ids = array_map(
+			static function ( $rule ) {
+				return $rule->id();
+			},
+			Rule_Engine::default_rules()
+		);
+
+		$this->assertContains( 'ASA012', $ids );
+		$this->assertSame( 'ASA005', end( $ids ), 'The composite must stay last.' );
+	}
 }

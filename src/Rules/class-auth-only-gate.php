@@ -33,6 +33,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * A declared `readonly: true` contradicted by write indicators keeps full
  * severity — that combination is ASA006's mismatch and must not be softened.
+ *
+ * Silent when core enforces required capabilities (WP 7.2+): that is a
+ * capability check, exactly like a current_user_can() call coexisting with
+ * the login check.
  */
 class Auth_Only_Gate implements Rule {
 
@@ -54,7 +58,7 @@ class Auth_Only_Gate implements Rule {
 	 * @return Finding[] Zero or one finding.
 	 */
 	public function evaluate( Ability_Descriptor $descriptor, Exposure $exposure, array $prior_findings = [] ) {
-		if ( $descriptor->callback_origin === 'unavailable' ) {
+		if ( $descriptor->callback_origin === 'unavailable' || Capability_Gate::has_enforced_capabilities( $descriptor ) ) {
 			return [];
 		}
 

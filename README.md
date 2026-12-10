@@ -16,13 +16,17 @@ Agent Surface Auditor is a **read-only** plugin that answers it:
 - **Inventories** every registered Ability with its full descriptor.
 - **Resolves exposure across both channels** — the core
   `wp-abilities/v1 …/run` REST endpoint (`meta.show_in_rest`) *and* MCP
-  (the adapter's default server via `meta.mcp.public`, plus custom servers'
-  explicit ability lists).
-- **Evaluates an 11-rule catalog** — missing/unconditional/auth-only
-  permission gates, exposed write/destructive abilities, annotation
-  mismatches ("claims read-only, appears to write" — WP 7.0 sends such a call
-  over GET), loose input schemas, broad capabilities on destructive ops,
-  meta-tools that proxy the whole registry, and more.
+  (the adapter's default server via `meta.mcp.public`, or `meta.public` on
+  adapter 0.6+, plus custom servers' explicit ability lists). Reads the
+  unfiltered abilities registry, so a listing filter cannot hide an ability
+  from the audit.
+- **Evaluates a 13-check catalog** — missing/unconditional/auth-only
+  permission gates (WP 7.2 `required_capabilities` count as the gate),
+  exposed write/destructive abilities, annotation mismatches ("claims
+  read-only, appears to write" — WP 7.0 sends such a call over GET), loose
+  input schemas, broad capabilities on destructive ops, meta-tools that proxy
+  the whole registry, abilities hidden from listings, callbacks on the
+  ability execution and permission filters, and more.
 - **Scores and reports** — a Tools → Agent Surface dashboard and a JSON
   export for CI or diffing.
 

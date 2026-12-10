@@ -57,4 +57,35 @@ class Missing_Permission_Test extends ASA_TestCase {
 
 		$this->assertSame( [], $rule->evaluate( $descriptor, $this->exposure() ) );
 	}
+
+	public function test_required_capabilities_without_callback_is_not_missing() {
+		$rule = new Missing_Permission();
+
+		// WP 7.2 core shape: no permission_callback, core checks the list.
+		$descriptor = $this->descriptor(
+			[
+				'permission_callback'   => [ 'type' => 'none' ],
+				'required_capabilities' => [ 'manage_options' ],
+			]
+		);
+
+		$this->assertSame( [], $rule->evaluate( $descriptor, $this->exposure() ) );
+	}
+
+	public function test_capabilities_not_credited_when_class_overrides_check_permissions() {
+		$rule = new Missing_Permission();
+
+		$descriptor = $this->descriptor(
+			[
+				'class_name'                  => 'My_Custom_Ability',
+				'permission_callback'         => [ 'type' => 'none' ],
+				'required_capabilities'       => [ 'manage_options' ],
+				'overrides_check_permissions' => true,
+			]
+		);
+
+		$finding = $this->assertSingleFinding( 'ASA001', $rule->evaluate( $descriptor, $this->exposure() ) );
+		$this->assertStringContainsString( 'overrides check_permissions()', $finding->message );
+		$this->assertStringContainsString( 'manage_options', $finding->message );
+	}
 }

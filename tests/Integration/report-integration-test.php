@@ -160,4 +160,41 @@ class Report_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 'critical', $fleet['highest_severity'] );
 		$this->assertSame( 'crit', $fleet['sev'] );
 	}
+
+	public function test_hidden_ability_is_still_audited_and_flagged() {
+		$listed = array_map(
+			static function ( $ability ) {
+				return $ability->get_name();
+			},
+			array_values( wp_get_abilities() )
+		);
+		if ( in_array( 'asa-fixture/hidden', $listed, true ) ) {
+			$this->markTestSkipped( 'This WordPress version does not apply wp_get_abilities_item_include (WP 7.1+).' );
+		}
+
+		$this->assertNotNull( $this->ability( 'asa-fixture/hidden' ), 'The unfiltered registry must still be audited.' );
+		$this->assertContains( 'ASA012', $this->rule_ids( 'asa-fixture/hidden' ) );
+		$this->assertContains( 'filtered_listing', array_column( self::$report['coverage'], 'id' ) );
+	}
+
+	public function test_capability_only_ability_raises_no_permission_findings() {
+		if ( ! method_exists( 'WP_Ability', 'get_required_capabilities' ) ) {
+			$this->markTestSkipped( 'required_capabilities needs WP 7.2+.' );
+		}
+
+		$entry = $this->ability( 'asa-fixture/caps-only' );
+		$this->assertNotNull( $entry );
+		$this->assertSame( [ 'manage_options' ], $entry['descriptor']['required_capabilities'] );
+		$this->assertFalse( $entry['descriptor']['overrides_check_permissions'] );
+
+		foreach ( [ 'ASA000', 'ASA001', 'ASA002', 'ASA003', 'ASA005' ] as $absent ) {
+			$this->assertNotContains( $absent, $this->rule_ids( 'asa-fixture/caps-only' ) );
+		}
+	}
+
+	public function test_permission_result_hook_is_reported_as_site_finding() {
+		$subjects = array_column( self::$report['site_findings'], 'subject' );
+
+		$this->assertContains( 'wp_ability_permission_result', $subjects );
+	}
 }

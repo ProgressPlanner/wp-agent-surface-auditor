@@ -55,6 +55,29 @@ if ( $asa_tests_dir && file_exists( $asa_tests_dir . '/includes/functions.php' )
 		}
 	);
 
+	// WP 7.1+ listing filter hiding one fixture (ASA012), and a named,
+	// pass-through permission-result filter (ASA013 info). Both are no-ops
+	// on versions that do not apply these filters.
+	tests_add_filter(
+		'wp_get_abilities_item_include',
+		static function ( $include, $ability ) {
+			return ( $ability instanceof WP_Ability && $ability->get_name() === 'asa-fixture/hidden' ) ? false : $include;
+		},
+		10,
+		2
+	);
+	tests_add_filter( 'wp_ability_permission_result', 'asa_tests_permission_passthrough' );
+
+	/**
+	 * Pass-through wp_ability_permission_result callback (ASA013 fixture).
+	 *
+	 * @param mixed $permission The permission result.
+	 * @return mixed The result, unchanged.
+	 */
+	function asa_tests_permission_passthrough( $permission ) {
+		return $permission;
+	}
+
 	require $asa_tests_dir . '/includes/bootstrap.php';
 
 	return;
