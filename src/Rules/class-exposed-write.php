@@ -83,7 +83,7 @@ class Exposed_Write implements Rule {
 				$confidence,
 				'This ability ' . $intent . ' and is reachable by agents ' . $channel
 					. '. A connected agent authenticating as a sufficiently-privileged user can perform this operation.',
-				'Confirm this exposure is intentional. If not, remove meta.show_in_rest / meta.mcp.public or '
+				'Confirm this exposure is intentional. If not, remove meta.show_in_rest / meta.mcp.public / meta.public or '
 					. 'take it off the MCP server; if yes, ensure the permission_callback requires the narrowest '
 					. 'capability that fits the operation.'
 			),

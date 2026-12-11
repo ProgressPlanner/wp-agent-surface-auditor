@@ -183,7 +183,8 @@ class Settings_Page {
 	 * WordPress 7.0's client-side Abilities API is delivered as script modules
 	 * (`@wordpress/abilities` + `@wordpress/core-abilities`), not classic
 	 * scripts. On installs where core has not yet wired the integration module
-	 * up (it ships the files but registers nothing in 7.0.2), there is no store
+	 * up (7.0.2 ships the files but registers nothing; 7.2 registers both
+	 * modules), there is no store
 	 * to populate — so we enqueue strictly on a registered-module check and
 	 * skip silently otherwise. The dashboard's client-side panel feature-
 	 * detects the result and stays hidden when the store never appears, so this

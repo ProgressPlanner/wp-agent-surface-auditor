@@ -2,7 +2,7 @@
 Contributors: ilicfilip
 Tags: ai, agents, mcp, abilities, security
 Requires at least: 6.9
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 0.1.0
 License: GPL-2.0-or-later
@@ -29,8 +29,8 @@ ever writes is a short-lived cache of its own report.
 * Inventories every registered Ability with its full descriptor.
 * Resolves exposure across both agent-reachable channels: the core
   `wp-abilities/v1 .../run` REST endpoint (`meta.show_in_rest`) and MCP (the
-  adapter's default server via `meta.mcp.public`, plus any custom servers'
-  explicit ability lists).
+  adapter's default server via `meta.mcp.public`, or `meta.public` on
+  adapter 0.6+, plus any custom servers' explicit ability lists).
 * Evaluates a catalog of checks — missing, unconditional-allow, and
   authentication-only permission gates; agent-reachable write/destructive
   Abilities; annotation mismatches ("claims read-only, appears to write");

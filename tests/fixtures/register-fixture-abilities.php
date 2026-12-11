@@ -132,4 +132,55 @@ function asa_tests_register_fixture_abilities() {
 			],
 		]
 	);
+
+	// Listed only through the unfiltered registry: a WP 7.1+ listing filter
+	// (hooked in tests/bootstrap.php) hides it from wp_get_abilities().
+	wp_register_ability(
+		'asa-fixture/hidden',
+		[
+			'label'               => 'Hidden',
+			'description'         => 'Registered but filtered out of wp_get_abilities().',
+			'category'            => 'asa-fixtures',
+			'execute_callback'    => static function () {
+				return get_bloginfo( 'name' );
+			},
+			'permission_callback' => static function () {
+				return current_user_can( 'manage_options' );
+			},
+			'meta'                => [
+				'annotations'  => [
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				],
+				'show_in_rest' => true,
+			],
+		]
+	);
+
+	// WP 7.2+: the core shape of get-site-info — required capabilities, no
+	// permission_callback. Older versions reject this registration, so it
+	// is only made where core supports it.
+	if ( method_exists( 'WP_Ability', 'get_required_capabilities' ) ) {
+		wp_register_ability(
+			'asa-fixture/caps-only',
+			[
+				'label'                 => 'Capabilities Only',
+				'description'           => 'Gated by required_capabilities alone.',
+				'category'              => 'asa-fixtures',
+				'execute_callback'      => static function () {
+					return get_bloginfo( 'name' );
+				},
+				'required_capabilities' => [ 'manage_options' ],
+				'meta'                  => [
+					'annotations'  => [
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+					],
+					'show_in_rest' => true,
+				],
+			]
+		);
+	}
 }

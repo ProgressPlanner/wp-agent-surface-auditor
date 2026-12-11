@@ -133,7 +133,8 @@ class Report_Diff {
 	}
 
 	/**
-	 * Index a report's findings by "ability|rule_id".
+	 * Index a report's findings by "ability|rule_id" (site-level findings by
+	 * "site:<subject>|rule_id").
 	 *
 	 * @param array<string, mixed> $report A report array.
 	 * @return array<string, array<string, mixed>> Keyed findings.
@@ -163,6 +164,25 @@ class Report_Diff {
 					'message'    => isset( $finding['message'] ) ? $finding['message'] : '',
 				];
 			}
+		}
+
+		// Site-level findings (ASA013) are keyed by their subject, e.g.
+		// "site:wp_ability_permission_result|ASA013".
+		$site_findings = isset( $report['site_findings'] ) && is_array( $report['site_findings'] ) ? $report['site_findings'] : [];
+		foreach ( $site_findings as $finding ) {
+			if ( ! is_array( $finding ) || ! isset( $finding['rule_id'] ) || ! is_string( $finding['rule_id'] ) ) {
+				continue;
+			}
+
+			$name = 'site:' . ( isset( $finding['subject'] ) && is_string( $finding['subject'] ) ? $finding['subject'] : '' );
+
+			$index[ $name . '|' . $finding['rule_id'] ] = [
+				'ability'    => $name,
+				'rule_id'    => $finding['rule_id'],
+				'severity'   => isset( $finding['severity'] ) ? $finding['severity'] : '',
+				'confidence' => isset( $finding['confidence'] ) ? $finding['confidence'] : '',
+				'message'    => isset( $finding['message'] ) ? $finding['message'] : '',
+			];
 		}
 
 		return $index;

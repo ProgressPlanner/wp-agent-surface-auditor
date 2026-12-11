@@ -147,4 +147,21 @@ class Report_Diff_Test extends ASA_TestCase {
 		$this->assertSame( [], $delta['new_abilities'] );
 		$this->assertSame( [], $delta['removed_abilities'] );
 	}
+
+	public function test_site_level_findings_are_diffed_by_subject() {
+		$baseline = $this->report( [] );
+		$current  = $this->report( [] );
+
+		$site                     = $this->fnd( 'ASA013', 'medium' );
+		$site['subject']          = 'wp_ability_permission_result';
+		$current['site_findings'] = [ $site ];
+
+		$delta = ( new Report_Diff() )->diff( $baseline, $current );
+
+		$this->assertCount( 1, $delta['new_findings'] );
+		$this->assertSame( 'site:wp_ability_permission_result', $delta['new_findings'][0]['ability'] );
+		$this->assertSame( 'ASA013', $delta['new_findings'][0]['rule_id'] );
+
+		$this->assertSame( [], ( new Report_Diff() )->diff( $current, $current )['new_findings'] );
+	}
 }

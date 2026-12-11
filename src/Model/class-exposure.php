@@ -15,10 +15,13 @@ defined( 'ABSPATH' ) || exit;
  *
  * Two channels exist as of WP 7.0:
  *  - Core REST: POST /wp-json/wp-abilities/v1/abilities/{name}/run, gated by
- *    meta.show_in_rest (no MCP Adapter involved at all).
- *  - MCP: the adapter's default server reaches every meta.mcp.public ability
+ *    meta.show_in_rest (no MCP Adapter involved at all; since WP 7.1 core
+ *    defaults show_in_rest to meta.public).
+ *  - MCP: the adapter's default server reaches every MCP-public ability
  *    through its execute-ability meta-tool, and custom servers reach whatever
- *    ability names they explicitly enumerate.
+ *    ability names they explicitly enumerate. "MCP-public" is meta.mcp.public;
+ *    since adapter 0.6.0 an ability without an explicit meta.mcp.public
+ *    inherits meta.public.
  */
 class Exposure {
 
@@ -30,19 +33,40 @@ class Exposure {
 	public $rest = false;
 
 	/**
-	 * The meta.mcp.public flag as declared on the ability.
+	 * Whether the ability is MCP-public as the adapter resolves it: an
+	 * explicit meta.mcp.public wins; otherwise (adapter 0.6.0+, or no adapter,
+	 * where it is the declared intent) meta.public === true is inherited.
 	 *
 	 * @var bool
 	 */
 	public $mcp_public = false;
 
 	/**
-	 * Reachable through the default MCP server's execute-ability meta-tool.
-	 * False when the adapter is absent or the default server is disabled.
+	 * Which flag made the ability MCP-public: 'mcp.public', 'public'
+	 * (inherited meta.public), or null when it is not MCP-public.
+	 *
+	 * @var string|null
+	 */
+	public $mcp_public_source = null;
+
+	/**
+	 * Reachable through an execute-ability meta-tool: the default MCP
+	 * server's, or a custom server's that carries it too (see
+	 * $mcp_meta_tool_servers). False when the adapter is absent or no live
+	 * server carries the meta-tool.
 	 *
 	 * @var bool
 	 */
 	public $mcp_default_server = false;
+
+	/**
+	 * IDs of custom (non-default) servers that also carry the adapter's
+	 * execute-ability meta-tool and therefore reach this MCP-public ability
+	 * through it, without listing it.
+	 *
+	 * @var string[]
+	 */
+	public $mcp_meta_tool_servers = [];
 
 	/**
 	 * IDs of MCP servers that explicitly list this ability as a tool,
@@ -99,14 +123,16 @@ class Exposure {
 	 */
 	public function to_array() {
 		return [
-			'rest'               => $this->rest,
-			'mcp_public'         => $this->mcp_public,
-			'mcp_default_server' => $this->mcp_default_server,
-			'mcp_servers'        => $this->mcp_servers,
-			'mcp_custom_servers' => $this->mcp_custom_servers,
-			'adapter_active'     => $this->adapter_active,
-			'mcp_intended_only'  => $this->mcp_intended_only,
-			'agent_reachable'    => $this->is_agent_reachable(),
+			'rest'                  => $this->rest,
+			'mcp_public'            => $this->mcp_public,
+			'mcp_public_source'     => $this->mcp_public_source,
+			'mcp_default_server'    => $this->mcp_default_server,
+			'mcp_servers'           => $this->mcp_servers,
+			'mcp_custom_servers'    => $this->mcp_custom_servers,
+			'mcp_meta_tool_servers' => $this->mcp_meta_tool_servers,
+			'adapter_active'        => $this->adapter_active,
+			'mcp_intended_only'     => $this->mcp_intended_only,
+			'agent_reachable'       => $this->is_agent_reachable(),
 		];
 	}
 }

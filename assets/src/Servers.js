@@ -54,7 +54,7 @@ export default function Servers( { servers, adapter } ) {
 		return (
 			<Notice status="info" isDismissible={ false }>
 				{ __(
-					'MCP Adapter not installed — showing intended exposure from meta.mcp.public only. Abilities flagged as MCP-public become live the moment the adapter is activated.',
+					'MCP Adapter not installed — showing intended exposure from meta.mcp.public / meta.public only. Abilities flagged as MCP-public become live the moment the adapter is activated.',
 					'agent-surface-auditor'
 				) }
 			</Notice>
@@ -94,10 +94,20 @@ export default function Servers( { servers, adapter } ) {
 						) }
 						)
 					</p>
-					{ server.is_default && (
+					{ server.error && (
+						<Notice status="warning" isDismissible={ false }>
+							{ server.error }{ ' ' }
+							{ __(
+								'Exposure through this server may be under-reported.',
+								'agent-surface-auditor'
+							) }
+						</Notice>
+					) }
+					{ ( server.is_default ||
+						server.carries_execute_meta_tool ) && (
 						<p className="asa-server__note">
 							{ __(
-								'The default server reaches every ability with meta.mcp.public = true through its execute-ability meta-tool, even though those abilities are not listed below.',
+								'This server carries the execute-ability meta-tool, so it reaches every MCP-public ability (meta.mcp.public = true, or meta.public = true without an explicit meta.mcp.public on adapter 0.6.0+), even though those abilities are not listed below.',
 								'agent-surface-auditor'
 							) }
 						</p>

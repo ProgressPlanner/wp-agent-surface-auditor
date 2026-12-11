@@ -97,4 +97,65 @@ class Unconditional_Allow_Test extends ASA_TestCase {
 			$rule->evaluate( $this->descriptor( [ 'callback_origin' => 'unavailable' ] ), $this->exposure() )
 		);
 	}
+
+	public function test_silent_when_required_capabilities_gate_first() {
+		$rule = new Unconditional_Allow();
+
+		// Core checks required capabilities before the callback; an
+		// allow-all callback cannot widen that gate.
+		$descriptor = $this->descriptor(
+			[
+				'permission_callback'   => [
+					'type'             => 'function',
+					'name'             => '__return_true',
+					'source_available' => false,
+				],
+				'permission_analysis'   => [
+					'resolved'                  => true,
+					'returns_only_literal_true' => true,
+					'calls_current_user_can'    => false,
+				],
+				'required_capabilities' => [ 'edit_posts' ],
+			]
+		);
+
+		$this->assertSame( [], $rule->evaluate( $descriptor, $this->exposure() ) );
+	}
+
+	public function test_unreadable_callback_is_no_gap_behind_required_capabilities() {
+		$rule = new Unconditional_Allow();
+
+		$descriptor = $this->descriptor(
+			[
+				'permission_callback'   => [ 'type' => 'closure', 'name' => null, 'source_available' => false ],
+				'permission_analysis'   => [ 'resolved' => false ],
+				'required_capabilities' => [ 'manage_options' ],
+			]
+		);
+
+		$this->assertSame( [], $rule->evaluate( $descriptor, $this->exposure() ) );
+	}
+
+	public function test_still_fires_when_overriding_class_makes_capabilities_uncredited() {
+		$rule = new Unconditional_Allow();
+
+		$descriptor = $this->descriptor(
+			[
+				'permission_callback'         => [
+					'type'             => 'function',
+					'name'             => '__return_true',
+					'source_available' => false,
+				],
+				'permission_analysis'         => [
+					'resolved'                  => true,
+					'returns_only_literal_true' => true,
+					'calls_current_user_can'    => false,
+				],
+				'required_capabilities'       => [ 'edit_posts' ],
+				'overrides_check_permissions' => true,
+			]
+		);
+
+		$this->assertSingleFinding( 'ASA002', $rule->evaluate( $descriptor, $this->exposure() ) );
+	}
 }

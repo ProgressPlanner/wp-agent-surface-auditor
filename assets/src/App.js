@@ -69,7 +69,10 @@ function Summary( { report } ) {
 			value: summary.rest_exposed,
 		},
 		{
-			label: __( 'Opted into MCP (mcp.public)', 'agent-surface-auditor' ),
+			label: __(
+				'MCP-public (mcp.public or inherited public)',
+				'agent-surface-auditor'
+			),
 			value: summary.mcp_public,
 		},
 		{
@@ -147,6 +150,40 @@ function Summary( { report } ) {
 					'agent-surface-auditor'
 				) }
 			</p>
+
+			{ Array.isArray( report.site_findings ) &&
+				report.site_findings.length > 0 && (
+					<div className="asa-summary__site-findings">
+						<h3>
+							{ __(
+								'Site-wide hooks on ability execution',
+								'agent-surface-auditor'
+							) }
+						</h3>
+						<ul>
+							{ report.site_findings.map( ( finding ) => (
+								<li
+									key={ `${ finding.rule_id }-${ finding.subject }` }
+								>
+									<LevelBadge level={ finding.severity } />{ ' ' }
+									<code>{ finding.subject }</code>{ ' ' }
+									{ finding.message }{ ' ' }
+									<em>{ finding.remediation }</em> (
+									{ finding.rule_id },{ ' ' }
+									{ sprintf(
+										/* translators: %s: confidence level. */
+										__(
+											'confidence %s',
+											'agent-surface-auditor'
+										),
+										finding.confidence
+									) }
+									)
+								</li>
+							) ) }
+						</ul>
+					</div>
+				) }
 
 			{ Array.isArray( report.coverage ) &&
 				report.coverage.length > 0 && (

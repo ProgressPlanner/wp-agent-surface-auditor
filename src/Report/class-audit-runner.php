@@ -9,8 +9,11 @@ namespace ASA\Report;
 
 use ASA\Model\Finding;
 use ASA\Registry\Ability_Registry_Reader;
+use ASA\Registry\Hook_Reader;
 use ASA\Registry\Mcp_Exposure_Resolver;
+use ASA\Rules\Execution_Hooks;
 use ASA\Rules\Rule_Engine;
+use Throwable;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -70,14 +73,38 @@ class Audit_Runner {
 		$scorer   = new Risk_Scorer();
 
 		$descriptors   = $reader->read();
+		$listing       = $reader->listing();
 		$adapter_state = $resolver->adapter_state();
 		$servers       = $resolver->servers();
+
+		$adapter_state['inventory_errors'] = $resolver->inventory_errors();
+
+		$hook_reader     = new Hook_Reader();
+		$execution_hooks = $hook_reader->read( array_keys( Hook_Reader::EXECUTION_HOOKS ) );
+		$listing_hooks   = $hook_reader->read( array_keys( Hook_Reader::LISTING_HOOKS ) );
+
+		try {
+			$site_findings = ( new Execution_Hooks() )->evaluate( $execution_hooks );
+		} catch ( Throwable $t ) {
+			$site_findings = [
+				new Finding(
+					Rule_Engine::COULD_NOT_ANALYZE,
+					Finding::SEVERITY_INFO,
+					Finding::CONFIDENCE_HIGH,
+					'The execution-hook check (ASA013) failed: ' . $t->getMessage(),
+					'Inspect the wp_pre_execute_ability / wp_ability_* filters manually.'
+				),
+			];
+		}
 
 		$abilities = [];
 		$summary   = [
 			'total_abilities'       => 0,
 			'rest_exposed'          => 0,
 			'mcp_public'            => 0,
+			'mcp_public_inherited'  => 0,
+			'capability_gated'      => 0,
+			'hidden_from_listing'   => 0,
 			'agent_reachable'       => 0,
 			'declared_write'        => 0,
 			'undeclared_intent'     => 0,
@@ -106,6 +133,9 @@ class Audit_Runner {
 			++$summary['total_abilities'];
 			$summary['rest_exposed']          += $exposure->rest ? 1 : 0;
 			$summary['mcp_public']            += $exposure->mcp_public ? 1 : 0;
+			$summary['mcp_public_inherited']  += $exposure->mcp_public_source === 'public' ? 1 : 0;
+			$summary['capability_gated']      += $descriptor->enforced_required_capabilities() !== [] ? 1 : 0;
+			$summary['hidden_from_listing']   += $descriptor->hidden_from_listing ? 1 : 0;
 			$summary['agent_reachable']       += $exposure->is_agent_reachable() ? 1 : 0;
 			$summary['declared_write']        += $declares_write ? 1 : 0;
 			$summary['undeclared_intent']     += $undeclared ? 1 : 0;
@@ -132,6 +162,14 @@ class Audit_Runner {
 			];
 		}
 
+		$site_finding_arrays = [];
+		foreach ( $site_findings as $finding ) {
+			if ( isset( $summary['findings_by_severity'][ $finding->severity ] ) ) {
+				++$summary['findings_by_severity'][ $finding->severity ];
+			}
+			$site_finding_arrays[] = $finding->to_array();
+		}
+
 		// Strip the internal ability_names index from the public server view.
 		$public_servers = [];
 		foreach ( $servers as $server ) {
@@ -150,7 +188,12 @@ class Audit_Runner {
 			],
 			'summary'       => $summary,
 			'fleet_summary' => $this->fleet_summary( $summary ),
-			'coverage'      => $this->coverage_notes(),
+			'coverage'      => $this->coverage_notes( $listing, $listing_hooks, $adapter_state['inventory_errors'] ),
+			'site_findings' => $site_finding_arrays,
+			'hooks'         => [
+				'execution' => $execution_hooks,
+				'listing'   => $listing_hooks,
+			],
 			'servers'       => $public_servers,
 			'abilities'     => $abilities,
 		];
@@ -243,31 +286,85 @@ class Audit_Runner {
 	}
 
 	/**
-	 * Standing statements about what this audit does NOT cover.
+	 * Statements about what this audit does NOT cover, or covers only partly.
 	 *
 	 * The auditor's honesty invariant (spec §4.5) forbids letting a surface it
-	 * cannot see look like a clean one. The largest such blind spot in WP 7.0
-	 * is the client-side (JavaScript) Abilities API: abilities registered in
+	 * cannot see look like a clean one. The standing blind spot is the
+	 * client-side (JavaScript) Abilities API (WP 7.0+): abilities registered in
 	 * the browser via `registerAbility()` into the `@wordpress/abilities` store
-	 * never appear in `wp_get_abilities()`, so this PHP-side audit cannot
-	 * inventory, expose-resolve, or analyze them. Their `permissionCallback`
-	 * runs in the browser and is advisory, not a server-side boundary. We
-	 * cannot count them from PHP without a runtime probe, so we disclose the
-	 * category rather than guess a number.
+	 * never reach the PHP registry, so this audit cannot inventory,
+	 * expose-resolve, or analyze them. Their `permissionCallback` runs in the
+	 * browser and is advisory, not a server-side boundary. We cannot count them
+	 * from PHP without a runtime probe, so we disclose the category rather than
+	 * guess a number.
 	 *
-	 * @return array<int, array<string, string>> One entry per known limitation.
+	 * Conditional notes: abilities hidden from (or injected into)
+	 * wp_get_abilities() by the WP 7.1+ listing filters, and MCP servers whose
+	 * component lists could not be read (exposure through them may be
+	 * under-reported).
+	 *
+	 * @param array<string, mixed>             $listing          Reader listing comparison.
+	 * @param array<int, array<string, mixed>> $listing_hooks    Callbacks on the listing filters.
+	 * @param mixed                            $inventory_errors MCP inventory errors.
+	 * @return array<int, array<string, string>> One entry per limitation.
 	 */
-	private function coverage_notes() {
-		return [
+	private function coverage_notes( array $listing, array $listing_hooks, $inventory_errors ) {
+		$notes = [
 			[
 				'id'      => 'client_side_abilities',
 				'summary' => 'Client-side (JavaScript) abilities are not covered.',
-				'detail'  => 'This audit reads the PHP registry (wp_get_abilities()). WordPress 7.0 also '
-					. 'lets plugins register abilities in the browser via registerAbility() into the '
+				'detail'  => 'This audit reads the PHP abilities registry. Since WordPress 7.0 plugins can also '
+					. 'register abilities in the browser via registerAbility() into the '
 					. '@wordpress/abilities store; those never reach PHP, so they are not inventoried or '
 					. 'analyzed here. Their permission callback runs client-side and is advisory, not a '
 					. 'server-side access boundary — treat any client-registered ability as unaudited.',
 			],
 		];
+
+		$hidden   = isset( $listing['hidden'] ) && is_array( $listing['hidden'] ) ? $listing['hidden'] : [];
+		$injected = isset( $listing['injected'] ) && is_array( $listing['injected'] ) ? $listing['injected'] : [];
+
+		if ( $hidden !== [] || $injected !== [] ) {
+			$callbacks = [];
+			foreach ( $listing_hooks as $hook ) {
+				$hook_callbacks = isset( $hook['callbacks'] ) && is_array( $hook['callbacks'] ) ? $hook['callbacks'] : [];
+				foreach ( $hook_callbacks as $callback ) {
+					$info        = is_array( $callback ) && isset( $callback['callback'] ) && is_array( $callback['callback'] ) ? $callback['callback'] : [];
+					$callbacks[] = ( isset( $hook['hook'] ) && is_string( $hook['hook'] ) ? $hook['hook'] : '?' ) . ' → '
+						. ( isset( $info['name'] ) && is_string( $info['name'] ) ? $info['name'] : ( isset( $info['type'] ) && is_string( $info['type'] ) ? $info['type'] : 'unknown' ) )
+						. ( isset( $info['file'] ) && is_string( $info['file'] ) ? ' (' . basename( $info['file'] ) . ')' : '' );
+				}
+			}
+
+			$detail = 'wp_get_abilities() does not return the same set as the abilities registry in this request context. '
+				. 'The audit reads the unfiltered registry, so every registered ability is still analyzed.';
+			if ( $hidden !== [] ) {
+				$detail .= ' Hidden from listings (' . count( $hidden ) . '): ' . implode( ', ', array_map( 'strval', $hidden ) ) . ' — see ASA012.';
+			}
+			if ( $injected !== [] ) {
+				$detail .= ' Listed but not registered (' . count( $injected ) . '): ' . implode( ', ', array_map( 'strval', $injected ) )
+					. ' — these cannot be run by name and are not audited.';
+			}
+			if ( $callbacks !== [] ) {
+				$detail .= ' Listing filter callbacks: ' . implode( '; ', $callbacks ) . '.';
+			}
+
+			$notes[] = [
+				'id'      => 'filtered_listing',
+				'summary' => 'A plugin filters the abilities listing.',
+				'detail'  => $detail,
+			];
+		}
+
+		if ( is_array( $inventory_errors ) && $inventory_errors !== [] ) {
+			$notes[] = [
+				'id'      => 'mcp_inventory_incomplete',
+				'summary' => 'Some MCP servers could not be fully inspected.',
+				'detail'  => 'MCP exposure through the affected servers may be under-reported. '
+					. implode( ' ', array_map( 'strval', $inventory_errors ) ),
+			];
+		}
+
+		return $notes;
 	}
 }

@@ -10,7 +10,7 @@
  */
 
 import { useState, useMemo } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Button, SelectControl, CheckboxControl } from '@wordpress/components';
 
 import { LevelBadge } from './App';
@@ -87,7 +87,14 @@ function exposureLabel( exposure ) {
 		channels.push( __( 'REST', 'agent-surface-auditor' ) );
 	}
 	if ( exposure.mcp_default_server ) {
-		channels.push( __( 'MCP (default)', 'agent-surface-auditor' ) );
+		channels.push(
+			exposure.mcp_public_source === 'public'
+				? __(
+						'MCP (default, via meta.public)',
+						'agent-surface-auditor'
+				  )
+				: __( 'MCP (default)', 'agent-surface-auditor' )
+		);
 	}
 	if ( exposure.mcp_custom_servers.length > 0 ) {
 		channels.push( __( 'MCP (custom)', 'agent-surface-auditor' ) );
@@ -189,6 +196,22 @@ function permissionStatus( ability ) {
 			label: __( 'auth-only', 'agent-surface-auditor' ),
 			help: __(
 				'The gate only checks that someone is logged in, not who — any authenticated user passes. Plausibly fine for a read scoped to the current user; verify it. (ASA003)',
+				'agent-surface-auditor'
+			),
+		};
+	}
+	const requiredCaps = ability.descriptor.overrides_check_permissions
+		? []
+		: ability.descriptor.required_capabilities || [];
+	if ( requiredCaps.length ) {
+		return {
+			label: sprintf(
+				/* translators: %s: comma-separated capability names. */
+				__( 'capabilities: %s', 'agent-surface-auditor' ),
+				requiredCaps.join( ', ' )
+			),
+			help: __(
+				'Core checks these required capabilities (WordPress 7.2+) with current_user_can() before any permission_callback, and both must pass. No known-bad pattern was found — NOT a guarantee the ability is safe.',
 				'agent-surface-auditor'
 			),
 		};
@@ -352,6 +375,30 @@ function Row( { ability } ) {
 											'agent-surface-auditor'
 									  ) }
 							</p>
+							{ descriptor.required_capabilities?.length > 0 && (
+								<p>
+									<strong>
+										{ __(
+											'Required capabilities:',
+											'agent-surface-auditor'
+										) }
+									</strong>{ ' ' }
+									<code>
+										{ descriptor.required_capabilities.join(
+											', '
+										) }
+									</code>
+									{ descriptor.overrides_check_permissions && (
+										<em>
+											{ ' ' }
+											{ __(
+												'(not credited: the custom ability class overrides check_permissions())',
+												'agent-surface-auditor'
+											) }
+										</em>
+									) }
+								</p>
+							) }
 							<p>
 								<strong>
 									{ __(
